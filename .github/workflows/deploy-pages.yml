@@ -1,0 +1,56 @@
+name: Deploy PWA to GitHub Pages
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract www from project zip
+        run: |
+          if [ -d "www" ]; then
+            echo "Using existing www folder"
+            cp -r www _site_www
+          else
+            ZIP_FILE=$(ls -1 *Projet*.zip 2>/dev/null | head -n 1)
+            echo "Extracting from $ZIP_FILE"
+            mkdir -p _extracted
+            unzip -q "$ZIP_FILE" -d _extracted
+            if [ -d "_extracted/www" ]; then
+              cp -r _extracted/www _site_www
+            else
+              SUB_WWW=$(find _extracted -maxdepth 2 -type d -name www | head -n 1)
+              cp -r "$SUB_WWW" _site_www
+            fi
+          fi
+          ls -la _site_www
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload www artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '_site_www'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
